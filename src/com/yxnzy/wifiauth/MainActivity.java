@@ -14,6 +14,7 @@ import android.view.KeyEvent;
 import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -35,15 +36,16 @@ public class MainActivity extends Activity {
         sp = getSharedPreferences("cfg", Context.MODE_PRIVATE);
 
         // 程序内不带任何预置账号密码：升级时把旧版存下的账号密码一次性抹掉，
-        // 强制用户自己重新输入。只执行一次。
+        // 强制用户自己重新输入。用 commit() 确保标记立刻落盘，只执行一次。
         if (!sp.getBoolean("wiped_13", false)) {
-            sp.edit().remove("acc").remove("pwd").putBoolean("wiped_13", true).apply();
+            sp.edit().remove("acc").remove("pwd").putBoolean("wiped_13", true).commit();
         }
 
         web = new WebView(this);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
         s.setAllowFileAccess(true);
         s.setAllowContentAccess(true);
         s.setAllowFileAccessFromFileURLs(true);
@@ -54,6 +56,8 @@ public class MainActivity extends Activity {
         s.setLoadWithOverviewMode(true);
 
         web.setWebViewClient(new WebViewClient());
+        // 必须设置 WebChromeClient，否则页面里的 alert / confirm 弹窗不会出现
+        web.setWebChromeClient(new WebChromeClient());
         web.setBackgroundColor(0xFF0B1220);
         web.addJavascriptInterface(new Bridge(), "AndroidApp");
 
@@ -89,24 +93,42 @@ public class MainActivity extends Activity {
     }
 
     private static String quote(String s) {
-        return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+        return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\"";
     }
 
     /** 供网页调用的桥：读写账号密码、开关后台守护 */
     private class Bridge {
+
+        /** 返回 "账号\n密码"，没保存过就是空串 */
         @JavascriptInterface
         public String getCfg() {
             return sp.getString("acc", "") + "\n" + sp.getString("pwd", "");
         }
 
+        /** 用 commit() 同步落盘，返回是否真的写成功了（写完立刻回读校验） */
         @JavascriptInterface
-        public void saveCfg(String acc, String pwd) {
-            sp.edit().putString("acc", acc).putString("pwd", pwd).apply();
+        public boolean saveCfg(String acc, String pwd) {
+            boolean ok = false;
+            try {
+                ok = sp.edit().putString("acc", acc).putString("pwd", pwd).commit();
+            } catch (Throwable t) {
+                ok = false;
+            }
+            // 再回读确认一次，防止个别机型 commit 了也读不回来
+            String a = sp.getString("acc", "");
+            String p = sp.getString("pwd", "");
+            return ok && a.equals(acc) && p.equals(pwd);
         }
 
         @JavascriptInterface
-        public void clearCfg() {
-            sp.edit().remove("acc").remove("pwd").putBoolean("guard", false).apply();
+        public boolean clearCfg() {
+            boolean ok = false;
+            try {
+                ok = sp.edit().remove("acc").remove("pwd").putBoolean("guard", false).commit();
+            } catch (Throwable t) {
+                ok = false;
+            }
+            return ok && sp.getString("acc", "").length() == 0;
         }
 
         @JavascriptInterface
@@ -117,23 +139,25 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setGuard(final boolean on) {
             sp.edit().putBoolean("guard", on).apply();
+            if (!on) {
+                try { stopService(new Intent(MainActivity.this, AuthService.class)); } catch (Throwable ignored) { }
+                return;
+            }
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
-                    Intent svc = new Intent(MainActivity.this, AuthService.class);
-                    if (on) {
+                    try {
+                        Intent svc = new Intent(MainActivity.this, AuthService.class);
                         if (Build.VERSION.SDK_INT >= 26) startForegroundService(svc);
                         else startService(svc);
-                    } else {
-                        stopService(svc);
-                    }
+                    } catch (Throwable ignored) { }
                 }
             });
         }
 
         @JavascriptInterface
         public String version() {
-            return "1.3";
+            return "1.4";
         }
 
         /** 跳到系统「应用详情」页，方便设置自启动/省电白名单 */
