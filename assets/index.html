@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<title>校园网认证</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{margin:0;min-height:100%}
+body{
+  font-family:-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+  background:radial-gradient(130% 70% at 50% 0%,#16305c 0%,#0a0f1a 55%,#070a11 100%);
+  background-attachment:fixed;color:#eaf1ff;
+  padding:30px 22px calc(28px + env(safe-area-inset-bottom));
+}
+.card{max-width:420px;margin:0 auto;text-align:center}
+.logo{width:76px;height:76px;margin:0 auto 18px;border-radius:22px;display:grid;place-items:center;
+  background:linear-gradient(145deg,#3b7bff,#22c7b8);box-shadow:0 14px 38px rgba(59,123,255,.4)}
+.logo svg{width:44px;height:44px}
+h1{font-size:21px;margin:0 0 6px;font-weight:650;letter-spacing:.5px}
+.sub{font-size:12.5px;color:#8fa2c0;margin:0 0 24px;line-height:1.6}
+button{font-family:inherit}
+#go{width:100%;height:62px;border:0;border-radius:18px;font-size:17.5px;font-weight:650;color:#fff;
+  background:linear-gradient(145deg,#3b7bff,#2c5fe0);box-shadow:0 10px 26px rgba(59,123,255,.34);
+  transition:transform .12s,filter .2s}
+#go:active{transform:scale(.975);filter:brightness(1.1)}
+#go:disabled{opacity:.55}
+.status{margin:20px 0 0;font-size:13.5px;color:#9db0cc;min-height:40px;line-height:1.6}
+.status.ok{color:#3ddc97}
+.status.bad{color:#ff7a8a}
+.status.run{color:#7fb2ff}
+
+.panel{margin-top:22px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);
+  border-radius:16px;padding:16px;text-align:left}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.row .t{font-size:14px;color:#dce8fa;font-weight:600}
+.row .d{font-size:11.5px;color:#7d8fab;margin-top:3px;line-height:1.55}
+.switch{position:relative;width:52px;height:30px;flex:0 0 auto}
+.switch input{display:none}
+.slider{position:absolute;inset:0;background:#2b3547;border-radius:30px;transition:.22s}
+.slider:before{content:"";position:absolute;width:24px;height:24px;left:3px;top:3px;border-radius:50%;
+  background:#8b9ab3;transition:.22s}
+.switch input:checked + .slider{background:linear-gradient(145deg,#3b7bff,#22c7b8)}
+.switch input:checked + .slider:before{transform:translateX(22px);background:#fff}
+
+.fold{margin-top:14px;font-size:13px;color:#7fb2ff;text-align:center;padding:8px}
+#settings{display:none}
+label.f{display:block;font-size:12px;color:#8395b1;margin:14px 0 6px}
+input.f{width:100%;height:46px;border-radius:12px;border:1px solid rgba(255,255,255,.12);
+  background:rgba(0,0,0,.28);color:#eaf1ff;font-size:15px;padding:0 14px;font-family:inherit;outline:none;
+  -webkit-user-select:text;user-select:text}
+input.f:focus{border-color:#3b7bff}
+.btn2{width:100%;height:46px;margin-top:16px;border:0;border-radius:12px;font-size:15px;font-weight:600;
+  color:#fff;background:rgba(59,123,255,.9)}
+.btn3{width:100%;height:44px;margin-top:10px;border:1px solid rgba(255,255,255,.14);border-radius:12px;
+  font-size:14px;color:#9fb0c9;background:transparent}
+.tips{margin-top:20px;text-align:left;font-size:11.5px;color:#6f819d;line-height:1.85}
+.tips b{color:#a9bbd4;font-weight:600}
+.meta{margin-top:18px;font-size:10.5px;color:#4c5a72;letter-spacing:.4px;text-align:center}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">
+    <svg viewBox="0 0 64 64"><g fill="#fff"><circle cx="32" cy="47" r="4.6"/><path d="M32 34.5c3.6 0 6.9 1.4 9.3 3.8l3.4-3.4A18.6 18.6 0 0032 29.6c-4.9 0-9.4 1.9-12.7 5.3l3.4 3.4A13 13 0 0132 34.5z"/><path d="M32 24.5c5.9 0 11.2 2.4 15.1 6.2l3.4-3.4A26.6 26.6 0 0032 19.6c-7 0-13.4 2.8-18.5 7.7l3.4 3.4A21 21 0 0132 24.5z"/></g></svg>
+  </div>
+  <h1>校园网认证</h1>
+  <p class="sub">掉线自动恢复，不用每次重输账号密码</p>
+
+  <button id="go">立即认证</button>
+  <div class="status" id="st">正在检测当前网络…</div>
+
+  <div class="panel">
+    <div class="row">
+      <div>
+        <div class="t">后台守护</div>
+        <div class="d">每个 30 秒检查一次，掉线立刻重新认证</div>
+      </div>
+      <label class="switch"><input type="checkbox" id="guard"><span class="slider"></span></label>
+    </div>
+  </div>
+
+  <div class="fold" id="fold">账号设置 ⌄</div>
+  <div id="settings">
+    <label class="f">账号（学号或手机号）</label>
+    <input class="f" id="acc" inputmode="text" autocomplete="off" placeholder="请输入你的校园网账号">
+    <label class="f">密码</label>
+    <input class="f" id="pwd" type="password" autocomplete="off" placeholder="请输入你的校园网密码">
+    <button class="btn2" id="save">保存账号</button>
+    <button class="btn3" id="clear">清除本机保存的账号密码</button>
+  </div>
+
+  <div class="tips">
+    <b>为什么还会跳网：</b>学校认证会话有超时，或手机随机 MAC 让服务器认不出你。<br>
+    <b>建议做两件事：</b><br>
+    ① 设置 → WLAN → YXNZY → 隐私 → MAC 地址类型，改成「使用设备 MAC」；<br>
+    ② 本 App 允许「自启动」「后台运行不限制」，否则系统会把它杀掉。
+  </div>
+  <div class="meta">YXNZY · Dr.COM 自动认证 v1.3</div>
+</div>
+
+<script>
+var CFG = { portal: '10.210.1.26', port: 801, account: '', pwd: '', suffix: '' };
+var $ = function (id) { return document.getElementById(id); };
+var bridge = (typeof AndroidApp !== 'undefined') ? AndroidApp : null;
+var busy = false, retry = 0;
+
+/* 账号密码只从本机读，程序里不预置任何人的账号 */
+if (bridge) {
+  try {
+    var cfg = String(bridge.getCfg()).split('\n');
+    if (cfg[0]) CFG.account = cfg[0].trim();
+    if (cfg[1]) CFG.pwd = cfg[1];
+  } catch (e) { }
+}
+
+function hasCred() { return CFG.account !== '' && CFG.pwd !== ''; }
+
+function openSettings(open) {
+  $('settings').style.display = open ? 'block' : 'none';
+  $('fold').textContent = open ? '账号设置 ⌃' : '账号设置 ⌄';
+}
+
+function setState(txt, cls) {
+  var s = $('st');
+  s.textContent = txt;
+  s.className = 'status' + (cls ? ' ' + cls : '');
+}
+
+window.onNativeStatus = function (text, ok) {
+  setState(text, ok ? 'ok' : 'run');
+};
+
+function checkOnline(cb) {
+  var img = new Image(), done = false;
+  var fin = function (v) { if (done) return; done = true; cb(v); };
+  img.onload = function () { fin(true); };
+  img.onerror = function () { fin(false); };
+  img.src = 'http://www.baidu.com/favicon.ico?_=' + Date.now();
+  setTimeout(function () { fin(false); }, 7000);
+}
+
+function sendApi() {
+  var q = 'c=Portal&a=login&callback=dr1003&login_method=1'
+    + '&user_account=' + encodeURIComponent(',0,' + CFG.account + CFG.suffix)
+    + '&user_password=' + encodeURIComponent(CFG.pwd)
+    + '&wlan_user_ip=&wlan_user_ipv6=&wlan_user_mac=&wlan_ac_ip=&wlan_ac_name='
+    + '&jsVersion=4.X&v=' + (100 + Math.floor(Math.random() * 9000)) + '&lang=zh';
+  var img = new Image();
+  img.src = 'http://' + CFG.portal + ':' + CFG.port + '/eportal/?' + q + '&_=' + Date.now();
+}
+
+function sendForm() {
+  var f = document.createElement('form');
+  f.method = 'POST';
+  f.action = 'http://' + CFG.portal + ':' + CFG.port + '/eportal/?c=ACSetting&a=Login&url=drappall';
+  f.target = 'sink';
+  var d = { DDDDD: CFG.account + CFG.suffix, upass: CFG.pwd, R1: '00', R2: '', R3: '0', R6: '0', para: '00', '0MKKey': '123456', v6ip: '' };
+  for (var k in d) {
+    var i = document.createElement('input');
+    i.type = 'hidden'; i.name = k; i.value = d[k];
+    f.appendChild(i);
+  }
+  document.body.appendChild(f);
+  f.submit();
+  f.remove();
+}
+
+function fin(ok) {
+  busy = false;
+  var b = $('go');
+  b.disabled = false;
+  b.textContent = ok ? '再认证一次' : '重新认证';
+  if (ok) { retry = 0; setState('✓ 已连上校园网，可以正常上网了', 'ok'); return; }
+  if (retry < 5) {
+    retry++;
+    setState('✗ 第 ' + retry + ' 次没通，8 秒后自动重试…', 'bad');
+    setTimeout(run, 8000);
+  } else {
+    setState('✗ 连试 5 次都没通：账号密码可能有误，或已在别的设备登录', 'bad');
+  }
+}
+
+function run() {
+  if (busy) return;
+  if (!hasCred()) {
+    openSettings(true);
+    setState('请先填写你自己的校园网账号和密码', 'bad');
+    try { $('acc').focus(); } catch (e) { }
+    return;
+  }
+  busy = true;
+  var b = $('go');
+  b.disabled = true;
+  b.textContent = '认证中…';
+  setState('正在检测当前网络…', 'run');
+  checkOnline(function (on) {
+    if (on) { fin(true); return; }
+    setState('正在提交认证（通道 1/2）…', 'run');
+    sendApi();
+    setTimeout(function () {
+      checkOnline(function (on2) {
+        if (on2) { fin(true); return; }
+        setState('正在提交认证（通道 2/2）…', 'run');
+        sendForm();
+        setTimeout(function () { checkOnline(fin); }, 3500);
+      });
+    }, 3500);
+  });
+}
+
+$('go').addEventListener('click', run);
+
+var g = $('guard');
+if (bridge) {
+  try { g.checked = bridge.guardOn(); } catch (e) { }
+} else { g.disabled = true; }
+g.addEventListener('change', function () {
+  if (!bridge) return;
+  if (g.checked && !hasCred()) {
+    g.checked = false;
+    openSettings(true);
+    setState('先填账号密码，再打开后台守护', 'bad');
+    return;
+  }
+  bridge.setGuard(g.checked);
+  setState(g.checked ? '已开启后台守护，掉线会自动恢复' : '已关闭后台守护', g.checked ? 'ok' : '');
+});
+
+$('fold').addEventListener('click', function () {
+  openSettings($('settings').style.display !== 'block');
+});
+
+$('save').addEventListener('click', function () {
+  var a = $('acc').value.trim(), p = $('pwd').value;
+  if (!a || !p) { setState('账号和密码都要填', 'bad'); return; }
+  CFG.account = a; CFG.pwd = p;
+  if (bridge) { try { bridge.saveCfg(a, p); } catch (e) { } }
+  openSettings(false);
+  setState('账号已保存，正在认证…', 'run');
+  retry = 0;
+  run();
+});
+
+$('clear').addEventListener('click', function () {
+  if (!confirm('确定清除本机保存的账号和密码？')) return;
+  CFG.account = ''; CFG.pwd = '';
+  $('acc').value = ''; $('pwd').value = '';
+  if (bridge) { try { bridge.clearCfg(); bridge.setGuard(false); } catch (e) { } }
+  g.checked = false;
+  openSettings(true);
+  $('go').textContent = '立即认证';
+  setState('已清除。请填写你自己的账号和密码', '');
+});
+
+/* 打开时：没有账号就先让用户填 */
+if (!hasCred()) {
+  openSettings(true);
+  setState('第一次使用：请填写你自己的校园网账号和密码', 'run');
+} else {
+  checkOnline(function (on) {
+    if (on) { setState('✓ 当前已在线', 'ok'); return; }
+    setState('检测到未认证，正在自动恢复…', 'run');
+    setTimeout(run, 400);
+  });
+}
+</script>
+<iframe name="sink" style="display:none"></iframe>
+</body>
+</html>
