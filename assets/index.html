@@ -54,6 +54,7 @@ input.f:focus{border-color:#3b7bff}
   color:#fff;background:rgba(59,123,255,.9)}
 .btn3{width:100%;height:44px;margin-top:10px;border:1px solid rgba(255,255,255,.14);border-radius:12px;
   font-size:14px;color:#9fb0c9;background:transparent}
+.saved{margin-top:10px;font-size:11.5px;color:#3ddc97;text-align:center;min-height:14px}
 .tips{margin-top:20px;text-align:left;font-size:11.5px;color:#6f819d;line-height:1.85}
 .tips b{color:#a9bbd4;font-weight:600}
 .meta{margin-top:18px;font-size:10.5px;color:#4c5a72;letter-spacing:.4px;text-align:center}
@@ -88,6 +89,7 @@ input.f:focus{border-color:#3b7bff}
     <input class="f" id="pwd" type="password" autocomplete="off" placeholder="请输入你的校园网密码">
     <button class="btn2" id="save">保存账号</button>
     <button class="btn3" id="clear">清除本机保存的账号密码</button>
+    <div class="saved" id="savedInfo"></div>
   </div>
 
   <div class="tips">
@@ -96,22 +98,69 @@ input.f:focus{border-color:#3b7bff}
     ① 设置 → WLAN → YXNZY → 隐私 → MAC 地址类型，改成「使用设备 MAC」；<br>
     ② 本 App 允许「自启动」「后台运行不限制」，否则系统会把它杀掉。
   </div>
-  <div class="meta">YXNZY · Dr.COM 自动认证 v1.3</div>
+  <div class="meta">YXNZY · Dr.COM 自动认证 v1.4</div>
 </div>
 
 <script>
 var CFG = { portal: '10.210.1.26', port: 801, account: '', pwd: '', suffix: '' };
+var LS_KEY = 'yxnzy_cfg_v2';
 var $ = function (id) { return document.getElementById(id); };
 var bridge = (typeof AndroidApp !== 'undefined') ? AndroidApp : null;
-var busy = false, retry = 0;
+var busy = false, retry = 0, clearing = false, clearTimer = 0;
 
-/* 账号密码只从本机读，程序里不预置任何人的账号 */
-if (bridge) {
+function maskAcc(a) {
+  if (!a) return '';
+  if (a.length <= 4) return a.charAt(0) + '***';
+  return a.substr(0, 3) + '****' + a.substr(a.length - 2);
+}
+
+function readNative() {
+  if (!bridge) return false;
   try {
     var cfg = String(bridge.getCfg()).split('\n');
     if (cfg[0]) CFG.account = cfg[0].trim();
     if (cfg[1]) CFG.pwd = cfg[1];
+  } catch (e) { return false; }
+  return CFG.account !== '' && CFG.pwd !== '';
+}
+
+function readLS() {
+  try {
+    var raw = localStorage.getItem(LS_KEY);
+    if (!raw) return null;
+    var o = JSON.parse(raw);
+    if (o && o.a) return o;
   } catch (e) { }
+  return null;
+}
+
+function writeLS(a, p) {
+  try { localStorage.setItem(LS_KEY, JSON.stringify({ a: a, p: p })); } catch (e) { }
+}
+
+function dropLS() {
+  try { localStorage.removeItem(LS_KEY); } catch (e) { }
+}
+
+/* 启动：原生存储优先；原生没读到就去 localStorage 找，并写回原生 */
+function loadCfg() {
+  var ok = readNative();
+  if (!ok) {
+    var c = readLS();
+    if (c) {
+      CFG.account = c.a; CFG.pwd = c.p || '';
+      if (bridge) { try { bridge.saveCfg(CFG.account, CFG.pwd); } catch (e) { } }
+    }
+  }
+  $('acc').value = CFG.account || '';
+  $('pwd').value = CFG.pwd || '';
+  showSaved();
+}
+
+function showSaved() {
+  var el = $('savedInfo');
+  if (!el) return;
+  el.textContent = hasCred() ? '已保存账号：' + maskAcc(CFG.account) : '当前没有保存账号';
 }
 
 function hasCred() { return CFG.account !== '' && CFG.pwd !== ''; }
@@ -235,25 +284,48 @@ $('save').addEventListener('click', function () {
   var a = $('acc').value.trim(), p = $('pwd').value;
   if (!a || !p) { setState('账号和密码都要填', 'bad'); return; }
   CFG.account = a; CFG.pwd = p;
-  if (bridge) { try { bridge.saveCfg(a, p); } catch (e) { } }
+  writeLS(a, p);
+  var ok = true;
+  if (bridge) { try { ok = (bridge.saveCfg(a, p) !== false); } catch (e) { ok = false; } }
+  showSaved();
+  if (!ok) {
+    setState('已保存在应用缓存里（系统存储受限），重启后会自动找回', '');
+  }
   openSettings(false);
   setState('账号已保存，正在认证…', 'run');
   retry = 0;
   run();
 });
 
+/* 清除：不依赖系统 confirm（某些 WebView 不显示弹窗），改成两次点击确认 */
 $('clear').addEventListener('click', function () {
-  if (!confirm('确定清除本机保存的账号和密码？')) return;
+  var btn = $('clear');
+  if (!clearing) {
+    clearing = true;
+    btn.textContent = '⚠ 再点一次就清除，点这里确认';
+    clearTimer = setTimeout(function () {
+      clearing = false;
+      btn.textContent = '清除本机保存的账号密码';
+    }, 5000);
+    return;
+  }
+  clearing = false;
+  clearTimeout(clearTimer);
+  btn.textContent = '清除本机保存的账号密码';
   CFG.account = ''; CFG.pwd = '';
   $('acc').value = ''; $('pwd').value = '';
+  dropLS();
   if (bridge) { try { bridge.clearCfg(); bridge.setGuard(false); } catch (e) { } }
   g.checked = false;
+  showSaved();
   openSettings(true);
   $('go').textContent = '立即认证';
+  $('go').disabled = false;
   setState('已清除。请填写你自己的账号和密码', '');
 });
 
-/* 打开时：没有账号就先让用户填 */
+/* 启动 */
+loadCfg();
 if (!hasCred()) {
   openSettings(true);
   setState('第一次使用：请填写你自己的校园网账号和密码', 'run');
